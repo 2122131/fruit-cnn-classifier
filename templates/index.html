@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍎 水果识别系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 { color: #333; margin-bottom: 10px; font-size: 2em; }
+        .subtitle { color: #888; margin-bottom: 30px; }
+        .upload-area {
+            border: 3px dashed #ddd;
+            border-radius: 15px;
+            padding: 40px;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-bottom: 25px;
+        }
+        .upload-area:hover { border-color: #667eea; background: #f8f9ff; }
+        #preview-img { max-width: 250px; max-height: 250px; border-radius: 10px; margin: 15px 0; display: none; }
+        #result-area { margin-top: 20px; display: none; }
+        .result-bar {
+            background: #f0f0f0;
+            border-radius: 10px;
+            margin: 10px 0;
+            overflow: hidden;
+            position: relative;
+            height: 40px;
+        }
+        .result-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.6s ease;
+            display: flex;
+            align-items: center;
+            padding-left: 15px;
+            color: white;
+            font-weight: bold;
+        }
+        .fill-apple { background: linear-gradient(90deg, #ff6b6b, #ee5a24); }
+        .fill-banana { background: linear-gradient(90deg, #feca57, #ff9f43); }
+        .fill-orange { background: linear-gradient(90deg, #ff9f43, #ee5a24); }
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .btn:hover { background: #764ba2; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        #loading { display: none; margin: 20px 0; color: #667eea; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🍎 水果识别系统</h1>
+        <p class="subtitle">基于CNN深度学习 · 支持苹果/香蕉/橙子</p>
+
+        <div class="upload-area" id="uploadBox" onclick="document.getElementById('fileInput').click()">
+            <p style="font-size: 3em;">📷</p>
+            <p>点击此处上传水果图片</p>
+            <p style="font-size: 0.8em; color: #aaa;">支持 jpg / png 格式</p>
+            <input type="file" id="fileInput" accept="image/*" style="display: none;" onchange="handleFile(event)">
+        </div>
+
+        <img id="preview-img" src="" alt="预览图">
+
+        <div id="loading">🔄 AI正在分析中...</div>
+
+        <button class="btn" id="predictBtn" style="display: none;" onclick="predictImage()">🔍 开始识别</button>
+
+        <div id="result-area">
+            <h3 style="margin-bottom: 15px;">识别结果</h3>
+            <div id="result-bars"></div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+
+        function handleFile(event) {
+            selectedFile = event.target.files[0];
+            if (!selectedFile) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const preview = document.getElementById('preview-img');
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+            };
+            reader.readAsDataURL(selectedFile);
+
+            document.getElementById('predictBtn').style.display = 'inline-block';
+            document.getElementById('result-area').style.display = 'none';
+        }
+
+        function predictImage() {
+            if (!selectedFile) {
+                alert('请先上传一张水果图片！');
+                return;
+            }
+
+            document.getElementById('loading').style.display = 'block';
+
+            const formData = new FormData();
+            formData.append('image', selectedFile);
+
+            fetch('/predict', { method: 'POST', body: formData })
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('result-area').style.display = 'block';
+
+                    const barsDiv = document.getElementById('result-bars');
+                    barsDiv.innerHTML = '';
+
+                    const colorClasses = ['fill-apple', 'fill-banana', 'fill-orange'];
+
+                    data.predictions.forEach((pred, i) => {
+                        barsDiv.innerHTML += `
+                            <p style="text-align: left; margin: 5px 0;"><strong>${pred.category}</strong></p>
+                            <div class="result-bar">
+                                <div class="result-fill ${colorClasses[i]}" style="width: ${pred.probability}%;">
+                                    ${pred.probability}%
+                                </div>
+                            </div>
+                        `;
+                    });
+                })
+                .catch(err => {
+                    document.getElementById('loading').style.display = 'none';
+                    alert('识别出错，请重试！');
+                    console.error(err);
+                });
+        }
+    </script>
+</body>
+</html>
